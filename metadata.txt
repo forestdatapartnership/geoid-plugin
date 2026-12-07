@@ -1,0 +1,18 @@
+[general]
+name=GeoID
+qgisMinimumVersion=3.28
+description=Register GeoIDs for vector geometries through the FAO GeoID service or resolve GeoIDs to retrieve stored geometries.
+version=0.2.17
+author=Jonas Spekker (FAO)
+email=jospek.dev@gmail.com
+
+about=Fetch and store geometries through the FAO GeoID service. Mint GeoIDs for Point, MultiPoint, Polygon and MultiPolygon features (single or bulk), and resolve GeoIDs with automatic batching up to 4,000 geometries.
+
+category=Vector
+experimental=False
+deprecated=False
+homepage=https://data.apps.fao.org/geoid/docs#/
+repository=https://github.com/forestdatapartnership/geoid-plugin
+tracker=https://github.com/forestdatapartnership/geoid-plugin/issues
+icon=icon.png
+tags=FAO,Open Foris,GeoID,GeoJSON
