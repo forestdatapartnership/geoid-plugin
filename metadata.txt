@@ -2,7 +2,7 @@
 name=GeoID
 qgisMinimumVersion=3.28
 description=Register GeoIDs for vector geometries through the FAO GeoID service or resolve GeoIDs to retrieve stored geometries.
-version=1.0.0
+version=1.0.1
 author=Jonas Spekker (FAO)
 email=jospek.dev@gmail.com
 

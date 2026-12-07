@@ -61,7 +61,7 @@ class GeoIdApiClient:
     @staticmethod
     def _status(reply) -> Optional[int]:
         try:
-            value = reply.attribute(QNetworkRequest.HttpStatusCodeAttribute)
+            value = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
             return int(value) if value is not None else None
         except Exception:
             return None
@@ -79,8 +79,8 @@ class GeoIdApiClient:
             raw = bytes(reply.rawHeader(QByteArray(b"Retry-After"))).decode("ascii", errors="ignore").strip()
             if raw:
                 return max(0.5, min(float(raw), 20.0))
-        except Exception:
-            pass
+        except (TypeError, ValueError, OverflowError):
+            return default_seconds
         return default_seconds
 
     def _sleep_cancelable(self, seconds: float) -> None:
@@ -93,11 +93,11 @@ class GeoIdApiClient:
         self._check_cancelled()
         req = QNetworkRequest(QUrl(url))
         req.setRawHeader(QByteArray(b"Accept"), QByteArray(accept.encode("utf-8")))
-        req.setRawHeader(QByteArray(b"User-Agent"), QByteArray(b"GeoID-QGIS-Plugin/0.2.1"))
+        req.setRawHeader(QByteArray(b"User-Agent"), QByteArray(b"GeoID-QGIS-Plugin/1.0.1"))
 
         data = QByteArray()
         if payload is not None:
-            req.setHeader(QNetworkRequest.ContentTypeHeader, "application/json")
+            req.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
             data = QByteArray(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
 
         attempts = self.retry_count + 1
@@ -128,7 +128,7 @@ class GeoIdApiClient:
         network_error = reply.error()
         # Qt also reports HTTP errors as QNetworkReply errors. Only classify as
         # connectivity when no HTTP status was received.
-        if (status is None or status == 0) and network_error != QNetworkReply.NoError:
+        if (status is None or status == 0) and network_error != QNetworkReply.NetworkError.NoError:
             raise ApiError(
                 f"Could not connect to the GeoID service while {operation}: {reply.errorString()}",
                 kind="connectivity",
@@ -161,8 +161,8 @@ class GeoIdApiClient:
                         messages.append(f"{loc}: {msg}" if loc else msg)
                 if messages:
                     return "; ".join(messages)
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError):
+            return body[:1000] if body else "Validation failed."
         return body[:1000] if body else "Validation failed."
 
     def probe(self) -> Dict[str, Any]:

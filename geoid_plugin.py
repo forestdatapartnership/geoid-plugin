@@ -132,14 +132,14 @@ class GeoIdPlugin(QObject):
 
         caps = layer.dataProvider().capabilities()
         existing_index = layer.fields().indexFromName(field_name)
-        if existing_index < 0 and not (caps & QgsVectorDataProvider.AddAttributes):
+        if existing_index < 0 and not (caps & QgsVectorDataProvider.Capability.AddAttributes):
             QMessageBox.critical(
                 self.dialog,
                 "Layer is not writable",
                 f"The provider for '{layer.name()}' cannot add the '{field_name}' field. Save an editable copy and try again.",
             )
             return
-        if not (caps & QgsVectorDataProvider.ChangeAttributeValues):
+        if not (caps & QgsVectorDataProvider.Capability.ChangeAttributeValues):
             QMessageBox.critical(
                 self.dialog,
                 "Layer is not writable",
@@ -167,18 +167,18 @@ class GeoIdPlugin(QObject):
                 warning_parts.append(
                     "The layer contains Z and/or M dimensions. GeoID registration uses only X/Y; Z/M values will be removed from the API copy only."
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            self._log(f"Could not inspect layer geometry dimensions: {exc}", Qgis.MessageLevel.Warning)
 
         if warning_parts:
             answer = QMessageBox.warning(
                 self.dialog,
                 "GeoID geometry conversion",
                 "\n\n".join(warning_parts) + "\n\nProceed?",
-                QMessageBox.Yes | QMessageBox.Cancel,
-                QMessageBox.Cancel,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
             )
-            if answer != QMessageBox.Yes:
+            if answer != QMessageBox.StandardButton.Yes:
                 return
 
         self._active_layer = layer
@@ -217,7 +217,7 @@ class GeoIdPlugin(QObject):
             self._skipped_existing = skipped_existing
         except Exception as exc:
             self._finish_progress()
-            self._log(f"Geometry preparation failed: {exc}", Qgis.Critical)
+            self._log(f"Geometry preparation failed: {exc}", Qgis.MessageLevel.Critical)
             QMessageBox.critical(self.iface.mainWindow(), "GeoID preparation failed", str(exc))
             return
 
@@ -228,7 +228,7 @@ class GeoIdPlugin(QObject):
         for issue in self._prep_issues:
             text = f"Feature {issue.fid}: {issue.message}"
             self.progress_dialog.append_detail(text)
-            self._log(text, Qgis.Warning)
+            self._log(text, Qgis.MessageLevel.Warning)
         if self._skipped_existing:
             self.progress_dialog.append_detail(
                 f"Skipped {self._skipped_existing} features because they already contain a GeoID and overwrite is disabled."
@@ -253,7 +253,7 @@ class GeoIdPlugin(QObject):
 
     def _registration_finished(self, result: dict):
         if result.get("cancelled"):
-            self._log("GeoID registration cancelled by user.", Qgis.Info)
+            self._log("GeoID registration cancelled by user.", Qgis.MessageLevel.Info)
             self._finish_progress()
             return
 
@@ -272,7 +272,7 @@ class GeoIdPlugin(QObject):
                 )
             except Exception as exc:
                 apply_error = str(exc)
-                self._log(f"Could not write GeoIDs to layer: {exc}", Qgis.Critical)
+                self._log(f"Could not write GeoIDs to layer: {exc}", Qgis.MessageLevel.Critical)
 
         if self.progress_dialog:
             for fid, message in api_errors.items():
@@ -356,13 +356,13 @@ class GeoIdPlugin(QObject):
             if command_started:
                 try:
                     layer.destroyEditCommand()
-                except Exception:
-                    pass
+                except Exception as cleanup_exc:
+                    self._log(f"Could not destroy the active edit command during rollback: {cleanup_exc}", Qgis.MessageLevel.Warning)
             if plugin_started_editing and layer.isEditable():
                 try:
                     layer.rollBack()
-                except Exception:
-                    pass
+                except Exception as rollback_exc:
+                    self._log(f"Could not roll back plugin-started edits after an error: {rollback_exc}", Qgis.MessageLevel.Warning)
             raise
 
     # ---------- Import / resolve workflow ----------
@@ -423,8 +423,8 @@ class GeoIdPlugin(QObject):
                             "Remove the layer(s) from QGIS or choose a different output file before overwriting it.",
                         )
                         return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._log(f"Could not inspect an open layer source while checking output paths: {exc}", Qgis.MessageLevel.Warning)
 
             existing = [path for path in possible_paths if os.path.exists(path)]
             if existing:
@@ -435,10 +435,10 @@ class GeoIdPlugin(QObject):
                     "Overwrite output?",
                     f"One or more possible output files already exist:\n\n{preview}{suffix}\n\n"
                     "Existing output files used by this import will be replaced. Continue?",
-                    QMessageBox.Yes | QMessageBox.Cancel,
-                    QMessageBox.Cancel,
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel,
                 )
-                if answer != QMessageBox.Yes:
+                if answer != QMessageBox.StandardButton.Yes:
                     return
 
         self._active_output_path = output_path
@@ -501,7 +501,7 @@ class GeoIdPlugin(QObject):
                         QgsProject.instance().addMapLayer(layer)
         except Exception as exc:
             self._finish_progress()
-            self._log(f"Could not create output layers: {exc}", Qgis.Critical)
+            self._log(f"Could not create output layers: {exc}", Qgis.MessageLevel.Critical)
             QMessageBox.critical(self.iface.mainWindow(), "GeoID output error", str(exc))
             return
 
@@ -545,7 +545,7 @@ class GeoIdPlugin(QObject):
                 groups.setdefault(geom_type, []).append(feature)
             except Exception as exc:
                 invalid += 1
-                self._log(f"Skipping invalid resolved feature: {exc}", Qgis.Warning)
+                self._log(f"Skipping invalid resolved feature: {exc}", Qgis.MessageLevel.Warning)
 
         layers: List[QgsVectorLayer] = []
         resolver_base_url = GeoIdSettings.load().base_url.rstrip("/")
@@ -573,7 +573,7 @@ class GeoIdPlugin(QObject):
                 geometry_obj = item.get("geometry")
                 if not isinstance(geometry_obj, dict):
                     invalid += 1
-                    self._log(f"Resolved GeoID {geoid or '<unknown>'} has null/invalid geometry.", Qgis.Warning)
+                    self._log(f"Resolved GeoID {geoid or '<unknown>'} has null/invalid geometry.", Qgis.MessageLevel.Warning)
                     continue
                 # Parse the returned GeoJSON through QgsJsonUtils rather than
                 # QgsGeometry.fromJson(). The latter is not exposed in a number
@@ -596,13 +596,13 @@ class GeoIdPlugin(QObject):
                     invalid += 1
                     self._log(
                         f"QGIS could not parse GeoJSON for resolved GeoID {geoid or '<unknown>'}.",
-                        Qgis.Warning,
+                        Qgis.MessageLevel.Warning,
                     )
                     continue
                 geometry = parsed_features[0].geometry()
                 if geometry.isNull() or geometry.isEmpty():
                     invalid += 1
-                    self._log(f"QGIS could not parse geometry for resolved GeoID {geoid or '<unknown>'}.", Qgis.Warning)
+                    self._log(f"QGIS could not parse geometry for resolved GeoID {geoid or '<unknown>'}.", Qgis.MessageLevel.Warning)
                     continue
                 out = QgsFeature(layer.fields())
                 out.setGeometry(geometry)
@@ -667,12 +667,12 @@ class GeoIdPlugin(QObject):
             options.layerName = layer.name()
             if driver == "GPKG":
                 options.actionOnExistingFile = (
-                    QgsVectorFileWriter.CreateOrOverwriteFile
+                    QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteFile
                     if index == 0
-                    else QgsVectorFileWriter.CreateOrOverwriteLayer
+                    else QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
                 )
             else:
-                options.actionOnExistingFile = QgsVectorFileWriter.CreateOrOverwriteFile
+                options.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteFile
 
             result = QgsVectorFileWriter.writeAsVectorFormatV3(
                 layer,
@@ -686,7 +686,7 @@ class GeoIdPlugin(QObject):
             else:
                 code = result
                 message = ""
-            if code != QgsVectorFileWriter.NoError:
+            if code != QgsVectorFileWriter.WriterError.NoError:
                 raise RuntimeError(
                     f"Could not write layer '{layer.name()}' as {driver}: {message}"
                 )
@@ -730,7 +730,7 @@ class GeoIdPlugin(QObject):
             self.progress_dialog.set_progress(current, total, message)
 
     def _worker_detail(self, text: str):
-        self._log(text, Qgis.Info)
+        self._log(text, Qgis.MessageLevel.Info)
         if self.progress_dialog:
             self.progress_dialog.append_detail(text)
 
@@ -745,13 +745,13 @@ class GeoIdPlugin(QObject):
         if self.worker:
             try:
                 self.worker.cancel()
-            except Exception:
-                pass
+            except Exception as exc:
+                self._log(f"Could not cancel the active GeoID worker cleanly: {exc}", Qgis.MessageLevel.Warning)
         if self.thread and self.thread.isRunning():
             try:
                 self.thread.requestInterruption()
-            except Exception:
-                pass
+            except Exception as exc:
+                self._log(f"Could not request interruption of the GeoID worker thread: {exc}", Qgis.MessageLevel.Warning)
 
     def _finish_progress(self):
         if self.progress_dialog:
@@ -770,5 +770,5 @@ class GeoIdPlugin(QObject):
                 pass
 
     @staticmethod
-    def _log(message: str, level=Qgis.Info):
+    def _log(message: str, level=Qgis.MessageLevel.Info):
         QgsMessageLog.logMessage(str(message), LOG_TAG, level)

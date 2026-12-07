@@ -62,7 +62,7 @@ def geometry_to_geojson(geometry: QgsGeometry) -> Dict[str, Any]:
 
 def _geometry_family_supported(geom: QgsGeometry) -> bool:
     geom_type = QgsWkbTypes.geometryType(geom.wkbType())
-    return geom_type in (QgsWkbTypes.PointGeometry, QgsWkbTypes.PolygonGeometry)
+    return geom_type in (QgsWkbTypes.GeometryType.PointGeometry, QgsWkbTypes.GeometryType.PolygonGeometry)
 
 
 def prepare_features_for_registration(
@@ -134,7 +134,7 @@ def prepare_features_for_registration(
 
         # GEOS validity is meaningful for polygons. Point geometries do not need
         # the same test and some providers may report validity differently.
-        if QgsWkbTypes.geometryType(source_geom.wkbType()) == QgsWkbTypes.PolygonGeometry:
+        if QgsWkbTypes.geometryType(source_geom.wkbType()) == QgsWkbTypes.GeometryType.PolygonGeometry:
             try:
                 if not source_geom.isGeosValid():
                     issues.append(PreparationIssue(fid, "Invalid polygon geometry"))

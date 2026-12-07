@@ -36,7 +36,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
     QInputDialog,
 )
-from qgis.core import QgsMapLayer, QgsProject, QgsProviderRegistry, QgsVectorLayer
+from qgis.core import Qgis, QgsMapLayer, QgsMessageLog, QgsProject, QgsProviderRegistry, QgsVectorLayer
 
 from .api_client import ApiError, GeoIdApiClient
 from .settings import GeoIdSettings
@@ -178,7 +178,7 @@ class GeoIdPasteEdit(QTextEdit):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setLineWrapMode(QTextEdit.NoWrap)
+        self.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
 
     def insertFromMimeData(self, source):
         if source is not None and source.hasText():
@@ -347,7 +347,7 @@ class SettingsDialog(QDialog):
         if not values.base_url:
             QMessageBox.warning(self, "GeoID", "Enter a GeoID server URL first.")
             return
-        QApplication.setOverrideCursor(Qt.WaitCursor)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             client = GeoIdApiClient(
                 base_url=values.base_url,
@@ -415,7 +415,7 @@ class GeoIdDialog(QDialog):
         # allowed to shrink, so the layout does not force the dialog back to a
         # wide size just because a layer name, path or checkbox label is long.
         root = QVBoxLayout(self)
-        root.setSizeConstraint(QLayout.SetNoConstraint)
+        root.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         root.setContentsMargins(
             self._ui_margin, self._ui_margin, self._ui_margin, self._ui_margin
         )
@@ -439,7 +439,7 @@ class GeoIdDialog(QDialog):
 
         subtitle_label = QLabel(subtitle_text)
         subtitle_label.setWordWrap(True)
-        subtitle_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        subtitle_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         text_layout.addWidget(title_label)
         text_layout.addWidget(subtitle_label)
         header_layout.addLayout(text_layout)
@@ -453,7 +453,7 @@ class GeoIdDialog(QDialog):
             # the previous ~96 px appearance, but grows/shrinks with UI scale.
             logo_side = max(64, round(self._font_height * 6.8))
             icon_label.setPixmap(self.icon.pixmap(logo_side, logo_side))
-        header_layout.addWidget(icon_label, 0, Qt.AlignRight | Qt.AlignTop)
+        header_layout.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
 
         root.addLayout(header_layout)
         root.addSpacing(self._ui_spacing)
@@ -505,10 +505,10 @@ class GeoIdDialog(QDialog):
         form.setVerticalSpacing(self._ui_spacing)
         layer_row = QHBoxLayout()
         self.register_layer_combo = QComboBox()
-        self.register_layer_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.register_layer_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.register_layer_combo.setMinimumContentsLength(8)
         self.register_layer_combo.setMinimumWidth(80)
-        self.register_layer_combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.register_layer_combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.register_layer_combo.currentIndexChanged.connect(self._register_layer_changed)
         layer_row.addWidget(self.register_layer_combo, 1)
         browse = QPushButton("Browse…")
@@ -530,7 +530,7 @@ class GeoIdDialog(QDialog):
         self.geoid_field = QLineEdit("geoid")
         self.geoid_field.setMaxLength(64)
         self.geoid_field.setMinimumWidth(80)
-        self.geoid_field.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.geoid_field.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         form.addRow("GeoID field:", self.geoid_field)
 
         self.overwrite_existing = QCheckBox("Overwrite existing GeoID values")
@@ -574,7 +574,7 @@ class GeoIdDialog(QDialog):
         self.import_file_path = QLineEdit()
         self.import_file_path.setPlaceholderText("Choose a file containing GeoIDs")
         self.import_file_path.setMinimumWidth(80)
-        self.import_file_path.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.import_file_path.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.import_file_path.editingFinished.connect(lambda: self._load_import_file_fields(False))
         file_row.addWidget(self.import_file_path, 1)
         self.import_file_browse = QPushButton("Browse…")
@@ -596,10 +596,10 @@ class GeoIdDialog(QDialog):
         self.import_field_label = QLabel("GeoID field:")
         field_row.addWidget(self.import_field_label)
         self.import_field_combo = QComboBox()
-        self.import_field_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.import_field_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.import_field_combo.setMinimumContentsLength(8)
         self.import_field_combo.setMinimumWidth(80)
-        self.import_field_combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.import_field_combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         field_row.addWidget(self.import_field_combo, 1)
         sv.addLayout(field_row)
         layout.addWidget(source)
@@ -622,7 +622,7 @@ class GeoIdDialog(QDialog):
         self.output_file_path = QLineEdit()
         self.output_file_path.setPlaceholderText("Choose output file")
         self.output_file_path.setMinimumWidth(80)
-        self.output_file_path.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.output_file_path.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         output_row.addWidget(self.output_file_path, 1)
         self.output_file_browse = QPushButton("Browse…")
         self.output_file_browse.clicked.connect(self._browse_output_file)
@@ -650,12 +650,12 @@ class GeoIdDialog(QDialog):
         layers = [
             layer
             for layer in QgsProject.instance().mapLayers().values()
-            if layer.type() == QgsMapLayer.VectorLayer
+            if layer.type() == QgsMapLayer.LayerType.VectorLayer
         ]
         self._fill_layer_combo(self.register_layer_combo, layers, current_reg)
 
         active = self.iface.activeLayer()
-        if active is not None and active.type() == QgsMapLayer.VectorLayer:
+        if active is not None and active.type() == QgsMapLayer.LayerType.VectorLayer:
             for i in range(self.register_layer_combo.count()):
                 if self.register_layer_combo.itemData(i) == active:
                     self.register_layer_combo.setCurrentIndex(i)
@@ -797,7 +797,12 @@ class GeoIdDialog(QDialog):
                 )
                 if candidate.isValid():
                     candidates.append((detail, candidate))
-            except Exception:
+            except Exception as exc:
+                QgsMessageLog.logMessage(
+                    f"Skipping unreadable input sublayer '{detail.name()}': {exc}",
+                    "GeoID",
+                    Qgis.MessageLevel.Warning,
+                )
                 continue
 
         layer = None
@@ -836,9 +841,9 @@ class GeoIdDialog(QDialog):
         )
         for field in layer.fields():
             self.import_field_combo.addItem(field.name())
-        idx = self.import_field_combo.findText("geoid", Qt.MatchFixedString)
+        idx = self.import_field_combo.findText("geoid", Qt.MatchFlag.MatchFixedString)
         if idx < 0:
-            idx = self.import_field_combo.findText("GeoID", Qt.MatchFixedString)
+            idx = self.import_field_combo.findText("GeoID", Qt.MatchFlag.MatchFixedString)
         if idx >= 0:
             self.import_field_combo.setCurrentIndex(idx)
         self.import_field_combo.setEnabled(True)
@@ -864,7 +869,12 @@ class GeoIdDialog(QDialog):
                 candidate = QgsVectorLayer(detail.uri(), detail.name() or os.path.basename(path), detail.providerKey())
                 if candidate.isValid():
                     vector_details.append((detail, candidate))
-            except Exception:
+            except Exception as exc:
+                QgsMessageLog.logMessage(
+                    f"Skipping unreadable vector sublayer '{detail.name()}': {exc}",
+                    "GeoID",
+                    Qgis.MessageLevel.Warning,
+                )
                 continue
 
         if len(vector_details) == 1:
@@ -968,7 +978,12 @@ class GeoIdDialog(QDialog):
                 for feature in layer.getFeatures():
                     try:
                         value = feature[field]
-                    except Exception:
+                    except Exception as exc:
+                        QgsMessageLog.logMessage(
+                            f"Could not read field '{field}' from feature {feature.id()}: {exc}",
+                            "GeoID",
+                            Qgis.MessageLevel.Warning,
+                        )
                         continue
                     if value not in (None, ""):
                         raw.append(str(value).strip())

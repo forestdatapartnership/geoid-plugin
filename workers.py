@@ -5,7 +5,7 @@ import traceback
 from typing import Any, Dict, List, Sequence
 
 from qgis.PyQt.QtCore import QObject, pyqtSignal
-from qgis.core import QgsFeedback
+from qgis.core import Qgis, QgsFeedback, QgsMessageLog
 
 from .api_client import ApiError, GeoIdApiClient
 from .geometry_utils import PreparedFeature
@@ -27,13 +27,21 @@ class BaseWorker(QObject):
         self._cancelled = True
         try:
             self.feedback.cancel()
-        except Exception:
-            pass
+        except Exception as exc:
+            QgsMessageLog.logMessage(
+                f"Could not cancel QGIS feedback cleanly: {exc}",
+                "GeoID",
+                Qgis.MessageLevel.Warning,
+            )
         try:
             if self.client:
                 self.client.cancel()
-        except Exception:
-            pass
+        except Exception as exc:
+            QgsMessageLog.logMessage(
+                f"Could not cancel the GeoID API client cleanly: {exc}",
+                "GeoID",
+                Qgis.MessageLevel.Warning,
+            )
 
     def is_cancelled(self) -> bool:
         return self._cancelled or self.feedback.isCanceled()
