@@ -1,103 +1,101 @@
 # GeoID QGIS plugin
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/forestdatapartnership/whisp-plugin/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/forestdatapartnership/geoid-plugin/blob/main/LICENSE)
 [![Privacy Policy](https://img.shields.io/badge/Privacy_Policy-FAO-lightblue.svg)](https://www.fao.org/contact-us/privacy-policy-applications-use/en)
 
-<img width="1162" height="409" alt="github_plugin_header" src="https://github.com/user-attachments/assets/3f157d4c-7c96-49d2-abce-8ce9e66d6480" />
+<img width="1162" height="409" alt="GeoID QGIS plugin" src="https://github.com/user-attachments/assets/3f157d4c-7c96-49d2-abce-8ce9e66d6480" />
+
+This QGIS plugin lets you register and resolve GeoIDs through the **FAO GeoID service**.
+
+GeoID is a free and open-source solution developed with privacy and simple use in mind. It converts a geolocation, such as a point or polygon, into a 36-character identifier called a GeoID. This allows geolocations to be stored and shared without exposing metadata beyond the coordinates themselves. GeoIDs are addressable but not discoverable: only someone who knows the GeoID can retrieve the corresponding geometry.
+
+GeoID is a certified [Digital Public Good (DPG)](https://www.digitalpublicgoods.net/r/geoid).
 
 <br>
-<br>
-
-
-This is a QGIS plugin to register and resolve GeoIDs through the **FAO GeoID API**. GeoID is a free and open-source solution, developed with high privacy and simple use in mind. GeoID lets you convert a geolocation (point or polygon) into a 36 character identifier, the GeoID. This lets users store and share geolocations more efficiently without accidentally exposing any metadata besides the coordinates. GeoIDs are addressable but not discoverable (i.e., only those who know the GeoID can find the geometry). GeoID is a certified [Digital Public Good (DPG)](https://www.digitalpublicgoods.net/r/geoid).
-
-To install the plugin in your QGIS desktop software, please download the plugin by clicking the big green "**<> Code**" button at the top of this page and choosing "Download ZIP". Install it in QGIS through *"Manage and install Plugins..." --> "Install from ZIP"*.
-
-For more information on GeoID, check https://openforis.org/solutions/geoid/.
-
-To use the GeoID API through a simple web user interface, check https://geoid.openforis.org/. 
-
-For more information on the GeoID API, check https://data.apps.fao.org/geoid/docs#/ and the [GeoID Github repository](https://github.com/un-fao/fao-geoid).
-
-
-<br>
-<br>
-
-# Technical details
-Production build for the FAO/Open Foris GeoID service, aligned with the
-production OpenAPI **0.12.0** contract.
-
-- Base URL: `https://data.apps.fao.org/geoid`
-- Single mint: `POST /items`
-- Bulk mint: `POST /items/bulk`
-- Single resolve: `GET /{geoid}`
-- Bulk resolve: `POST /bulk_resolve`
-- Maximum plugin batch size: **4,000 items**
-
-The plugin's normal registration workflow uses the bulk-mint route even when a
-small number of features is selected. Import uses the production bulk resolver.
-
-## Registration
-
-The registration workflow accepts any QGIS-readable vector layer, keeps the
-source CRS and source geometry untouched, transforms only the API-bound geometry
-copy to EPSG:4326, supports Point/MultiPoint/Polygon/MultiPolygon, validates
-input geometries, supports all/selected features, and attaches returned GeoIDs
-directly to the source attribute table.
-
-The bulk-mint response is parsed as `BulkReport`, using each
-accepted/rejected item's zero-based `index` to correlate it back to the QGIS
-feature. Z coordinates are preserved when present; M values are discarded for
-GeoJSON transmission.
-
-## Bulk resolving
-
-Import sends:
-
-```json
-{
-  "geoids": ["4c2050f5-6277-8a66-b2cc-76c812955813"]
-}
-```
-
-to `POST /bulk_resolve` with `Accept: application/geo+json`.
-
-The response is parsed as a GeoJSON FeatureCollection with `features` and
-`not_found`. Each returned feature's `id` is treated as its GeoID. The plugin
-removes duplicate input IDs while preserving order, validates UUID syntax
-locally, batches requests up to 4,000, merges results, reports `not_found`, and
-creates separate QGIS layers for Point, MultiPoint, Polygon and MultiPolygon
-results.
-
-Resolved GeoJSON is converted with `QgsJsonUtils.stringToFeatureList()` for
-QGIS 3.x compatibility.
-
-### Import sources and outputs
-
-GeoIDs can be pasted directly or read from a file. Plain `.txt`/`.list` files
-are parsed as UUID lists. QGIS-readable vector/table files expose a field picker so the user can choose
-the GeoID column. Dedicated CSV/XLSX table handling is intentionally deferred
-to a later UI iteration.
-
-Resolved geometries can be kept as temporary QGIS layers or saved through a
-standard Save dialog. Supported output choices are GeoPackage, GeoJSON, ESRI
-Shapefile, FlatGeobuf, KML and GML. GeoPackage stores mixed geometry families as
-separate layers in one file. For single-layer file formats, mixed results are
-written to separate files with geometry suffixes such as `_point` and `_polygon`.
-
-## Configuration
-
-The production plugin uses fixed service and batching defaults and has no
-user-facing Settings button. Normal QGIS proxy/SSL settings are still respected
-through QGIS networking.
 
 ## Install
 
-In QGIS: **Plugins → Manage and Install Plugins → Install from ZIP**, choose the
-ZIP, then enable **GeoID**.
+Download the QGIS plugin ZIP by clicking the green "<> Code" button at the top of this page and then "Download ZIP". 
 
-## Runtime note
+Then in QGIS open:
 
-The package is syntax-checked and includes pure-Python response-parser tests.
-This build environment does not include the QGIS runtime, so the final
-network/UI integration is exercised in QGIS against the production service.
+**Plugins → Manage and Install Plugins... → Install from ZIP**
+
+Select the downloaded ZIP and install the plugin.
+
+<br>
+
+## How to use the GeoID plugin
+
+The GeoID plugin lets you do two things in QGIS:
+
+### Register GeoIDs
+
+Use this when you already have a vector layer with points or polygons and want to create GeoIDs for its features.
+
+1. Open the **Register GeoIDs** tab.
+2. Select a vector layer already loaded in QGIS, or click **Browse...** to choose a file.
+3. Choose whether to register **all features** or only the **selected features**.
+4. Choose the attribute field where the GeoIDs should be stored. By default, the plugin uses a field called `geoid`.
+5. Click **Register GeoIDs**.
+
+The plugin sends the geometries to the FAO GeoID service and writes the returned GeoIDs into the selected field. Your original geometries are not changed.
+
+### Resolve GeoIDs
+
+Use this when you already have GeoIDs and want to retrieve their stored geometries.
+
+1. Open the **Resolve GeoIDs** tab.
+2. Either:
+   - paste one or more GeoIDs into the text box, or
+   - select a file containing GeoIDs and choose the field that contains them.
+3. Choose the output:
+   - **Create temporary layer** to add the results directly to your QGIS project, or
+   - **Save to file** to save the resolved geometries to a GIS file.
+4. Click **Resolve GeoIDs**.
+
+The plugin retrieves the geometries from the FAO GeoID service and creates QGIS layer(s) in WGS 84 (EPSG:4326).
+
+GeoID supports Point, MultiPoint, Polygon and MultiPolygon geometries. If the resolved GeoIDs contain different geometry types, the plugin creates separate output layers where necessary.
+
+<br>
+
+## More about GeoID
+
+- [GeoID overview](https://openforis.org/solutions/geoid/)
+- [GeoID web application](https://geoid.openforis.org/)
+- [GeoID API documentation](https://data.apps.fao.org/geoid/docs#/)
+- [GeoID source code](https://github.com/un-fao/fao-geoid)
+
+<br>
+
+## Technical details
+
+The plugin communicates with the production FAO GeoID API at:
+
+`https://data.apps.fao.org/geoid`
+
+The main API operations used by the plugin are:
+
+- `POST /items/bulk` — register geometries and create GeoIDs
+- `POST /bulk_resolve` — resolve multiple GeoIDs back to geometries
+
+### Registration
+
+The plugin accepts QGIS-readable vector layers containing Point, MultiPoint, Polygon or MultiPolygon geometries.
+
+The source layer and its CRS are left unchanged. Only the geometry sent to the GeoID API is transformed to WGS 84 (EPSG:4326).
+
+The plugin validates geometries before submission and writes returned GeoIDs directly to the selected attribute field.
+
+Registration requests are processed in batches of up to **1,000 features**.
+
+### Resolving
+
+GeoIDs can be pasted directly or read from a supported file.
+
+Resolve requests are processed in batches of up to **4,000 GeoIDs**. Duplicate IDs are removed while preserving their original order, and unresolved IDs are reported to the user.
+
+Resolved geometries are returned in WGS 84 (EPSG:4326). Point, MultiPoint, Polygon and MultiPolygon results are kept as their original geometry types and separated into different QGIS layers when necessary.
+
+Resolved geometries can be kept as temporary QGIS layers or saved to a file.
